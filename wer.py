@@ -3,15 +3,15 @@ import sys
 
 import jiwer
 
-# Numbers the model writes as digits, spelled out in the reference (French)
-NUMBERS = {"1": "un", "2": "deux", "3": "trois", "4": "quatre", "5": "cinq", "10": "dix", "15": "quinze", "20": "vingt", "30": "trente"}
+# Numbers the model writes as digits, spelled out in the reference
+NUMBERS = {"1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "10": "ten", "15": "fifteen", "15th": "fifteenth", "20": "twenty", "30": "thirty"}
 
 
 # Same spelling on both sides: lowercase, no punctuation
 def normalize(text):
     text = text.lower().replace("’", "'")
-    text = re.sub(r"\d+", lambda m: NUMBERS.get(m.group(), m.group()), text)
-    text = re.sub(r"[^\w']+", " ", text).replace("'", "' ")
+    text = re.sub(r"\d+(?:st|nd|rd|th)?", lambda m: NUMBERS.get(m.group(), m.group()), text)
+    text = re.sub(r"[^\w']+", " ", text)
     return " ".join(text.split())
 
 

@@ -1,6 +1,6 @@
 .env
 .venv/
 __pycache__/
-audio/long-meeting.wav
+audio/hr-meeting-long.wav
 audio/*.txt
 audio/*.srt

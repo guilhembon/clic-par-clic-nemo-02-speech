@@ -19,22 +19,23 @@ What you get at the end:
 - a script (`long_audio.py`) that switches the model to **local attention** to transcribe half an hour of audio in one
   go on an 8 GB laptop GPU.
 
-The French video uses French names and a French meeting; this repository uses English names for the code:
-`transcrire.py` → `transcribe.py`, `longs.py` → `long_audio.py`, `reunion-rh.wav` → `hr-meeting.fr.wav`,
-`reunion-longue.wav` → `long-meeting.wav`, `extrait-en.wav` → `excerpt-en.wav`. The recordings are the ones used in the
-video: a fictitious meeting written for it and played by two synthetic voices (no real person, no personal data).
+The files are those of the English video: an English meeting between Emma Clarke (human resources) and Daniel Brooks
+(sales), and two excerpts in French and German. The French and German videos run the same scripts, translated, on a
+translated version of the same meeting (French: `transcrire.py`, `longs.py`, `reunion-rh.wav`; German:
+`transkribieren.py`, `lang.py`, `besprechung-hr.wav`). The recordings are fictitious: a meeting written for the video
+and played by two synthetic voices (no real person, no personal data).
 
 ## Repository layout
 
 | Path | Content |
 |---|---|
 | `transcribe.py` | Load Parakeet (RAM first, then GPU), transcribe with timestamps, write `.txt` and `.srt`, print duration and peak GPU memory |
-| `wer.py` | Word error rate: same normalization on both sides (lowercase, no punctuation, numbers spelled out), `jiwer.process_words`, differences |
+| `wer.py` | Word error rate: same normalization on both sides (lowercase, no punctuation, numbers spelled out, `15th` → `fifteenth`), `jiwer.process_words`, differences |
 | `long_audio.py` | Same loading, local attention (256 frames on each side), one long file in one go |
-| `make_long.sh` | Builds `audio/long-meeting.wav`: the meeting repeated 13 times (29 min 45 s) |
-| `audio/hr-meeting.fr.wav` | The French meeting of the video: 2 min 17 s, 16 kHz mono, two speakers |
-| `audio/excerpt-en.wav`, `audio/excerpt-de.wav` | Two short excerpts, in English and German |
-| `reference.fr.txt` | The text that was read for the meeting (one line per turn), reference of the error rate |
+| `make_long.sh` | Builds `audio/hr-meeting-long.wav`: the meeting repeated 12 times (29 min 46 s) |
+| `audio/hr-meeting.wav` | The meeting of the video: 2 min 29 s, 16 kHz mono, two speakers |
+| `audio/excerpt-fr.wav`, `audio/excerpt-de.wav` | Two short excerpts, in French and German |
+| `reference.txt` | The text that was read for the meeting (one line per turn), reference of the error rate |
 | `requirements.txt` | NeMo Speech pinned, with the `cu13` extra, and jiwer |
 | `.env.example` | No key needed; optional offline switch and GPU choice |
 
@@ -70,9 +71,9 @@ CUDA 12 driver, use the `cu12` extra (`torch==2.11.0+cu129`) and `--torch-backen
 ### 2. Transcribe, subtitle
 
 ```bash
-ffprobe -hide_banner audio/hr-meeting.fr.wav 2>&1 | grep -E "Duration|Hz"
-python transcribe.py audio/hr-meeting.fr.wav     # first run: downloads the model (2.4 GB) into the Hugging Face cache
-head -n 12 audio/hr-meeting.fr.srt
+ffprobe -hide_banner audio/hr-meeting.wav 2>&1 | grep -E "Duration|Hz"
+python transcribe.py audio/hr-meeting.wav     # first run: downloads the model (2.4 GB) into the Hugging Face cache
+head -n 12 audio/hr-meeting.srt
 ```
 
 What we measured on the 8 GB laptop GPU:
@@ -80,9 +81,9 @@ What we measured on the 8 GB laptop GPU:
 | Run | Result |
 |---|---|
 | Model on the GPU | 2.6 GB (loaded straight onto the GPU, it peaks at 5.1 GB while loading: two copies of the weights) |
-| 2 min 17 s meeting, full attention | transcribed in about 4 s, peak 3.4 GB |
-| 20 min, full attention | out of memory |
-| 20 / 30 / 39 min, local attention | 5.0 / 6.0 / 7.05 GB, in 10 / 13 / 16 s |
+| 2 min 29 s meeting, full attention | transcribed in about 5 s, peak 3.5 GB |
+| 20 min or more, full attention | out of memory |
+| 20 / 30 / 39 min, local attention | about 5.0 / 6.0 / 7.05 GB, in 10 / 13 / 16 s |
 
 `transcribe()` resets NeMo's log level to “warning”; the filter on the `nemo_logger` logger keeps the screen clean
 (Lhotse warnings, and “Full CUDA graph compilation failed … Falling back”, which we got under WSL 2 and which is
@@ -94,19 +95,23 @@ set a HF_TOKEN…”: the model is public, no token is needed; a token only rais
 ### 3. Measure the quality
 
 ```bash
-python wer.py reference.fr.txt audio/hr-meeting.fr.txt
+python wer.py reference.txt audio/hr-meeting.txt
 ```
 
-On this meeting: **1.6 %** (6 errors out of 387 words), mostly words that sound the same in French (“elles restent
-possibles” transcribed as the singular “elle reste possible”). The normalization matters: without it, punctuation,
-case and “15” versus “quinze” would count as errors. Measure on your own recordings before relying on a figure.
+On this meeting: **0.8 %** (3 errors out of 360 words: the city of Lyon heard as “Leone”, “team's” transcribed as
+“team”, and an inserted “uh”), the same from one run to the next. The normalization matters: without it, punctuation,
+case and “15th” versus “fifteenth” would count as errors. In the other videos, with the translated meeting: 1.6 % in
+French (6 out of 387 words), 3.0 % in German (10 out of 333 words, mostly shortened forms such as “schreib” for
+“schreibe”; the German `wer.py` also removes hyphens, so that “Online-Formular” equals “Onlineformular”). For a
+language with elisions, such as French, split the apostrophes (`.replace("'", "' ")`); in English, keep them, or
+“team's” counts as two words. Measure on your own recordings before relying on a figure.
 
 ### 4. Nothing leaves the machine; other languages
 
 ```bash
 unshare -rn curl -sSI https://huggingface.co                                    # no network in this namespace
-HF_HUB_OFFLINE=1 unshare -rn python transcribe.py audio/hr-meeting.fr.wav      # same text, model read from the cache
-python transcribe.py audio/excerpt-en.wav audio/excerpt-de.wav                 # language detected automatically
+HF_HUB_OFFLINE=1 unshare -rn python transcribe.py audio/hr-meeting.wav         # same text, model read from the cache
+python transcribe.py audio/excerpt-fr.wav audio/excerpt-de.wav                 # language detected automatically
 ```
 
 `unshare -rn` needs unprivileged user namespaces (enabled on Ubuntu 24.04 under WSL 2); the GPU stays reachable
@@ -115,9 +120,9 @@ inside the namespace.
 ### 5. Long recordings: local attention
 
 ```bash
-./make_long.sh                                           # audio/long-meeting.wav, 29 min 45 s
-python transcribe.py audio/long-meeting.wav 2>&1 | tail -n 1   # RuntimeError: CUDA driver error: out of memory
-python long_audio.py audio/long-meeting.wav              # ~640 segments, ~13 s, peak 6.0 GB
+./make_long.sh                                              # audio/hr-meeting-long.wav, 29 min 46 s
+python transcribe.py audio/hr-meeting-long.wav 2>&1 | tail -n 1   # RuntimeError: CUDA driver error: out of memory
+python long_audio.py audio/hr-meeting-long.wav              # 584 segments, ~13 s, peak 6.0 GB
 ```
 
 In full attention, every instant attends to every other one, and memory grows quickly with the duration. One line
@@ -138,6 +143,6 @@ Transcribe model (about 34 billion parameters) does not fit an 8 GB GPU.
 
 ## License
 
-MIT for the code of this repository (see `LICENSE`). The recordings in `audio/` and `reference.fr.txt` were made for
+MIT for the code of this repository (see `LICENSE`). The recordings in `audio/` and `reference.txt` were made for
 the video (fictitious meeting, synthetic voices) and are shared under the same terms. NeMo Speech is distributed under
 the Apache 2.0 license; the Parakeet TDT 0.6B v3 model under CC BY 4.0 (commercial use allowed, with attribution).
