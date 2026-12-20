@@ -5,7 +5,7 @@ of the *Click by Click* course on the [NVIDIA NeMo](https://github.com/NVIDIA-Ne
 [NeMo Speech](https://github.com/NVIDIA-NeMo/Speech) (open source, Apache 2.0 license) and the
 [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) speech recognition model (CC BY 4.0).
 
-Video: {{video}}
+Video (French; English and German versions coming): https://youtu.be/J36Kl_5g4AI
 
 What you get at the end:
 
